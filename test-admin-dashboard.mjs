@@ -37,7 +37,7 @@ const pushAdminFunction = await readFile(new URL('../today-hankki/supabase/funct
 const dispatchPushFunction = await readFile(new URL('../today-hankki/supabase/functions/dispatch-pushes/index.ts', import.meta.url), 'utf8').catch(() => '');
 const fcmShared = await readFile(new URL('../today-hankki/supabase/functions/_shared/fcm.ts', import.meta.url), 'utf8').catch(() => '');
 const authAdminFunction = await readFile(new URL('../today-hankki/supabase/functions/operator-auth-admin/index.ts', import.meta.url), 'utf8').catch(() => '');
-const destinations = ['home', 'community', 'users', 'kitchens', 'catalog', 'push', 'policies', 'operators', 'affiliate', 'lifecycle'];
+const destinations = ['home', 'community', 'users', 'kitchens', 'catalog', 'push', 'policies', 'operators', 'affiliate', 'lifecycle', 'marketing'];
 
 function activityRenderer() {
   const startMarker = '/* USER_ACTIVITY_RENDERER_START */';
@@ -54,7 +54,7 @@ function activityRenderer() {
   );
 }
 
-test('operator dashboard exposes ten unique destinations and guarded states', () => {
+test('operator dashboard exposes marketing and existing destinations and guarded states', () => {
   for (const id of destinations) {
     assert.match(html, new RegExp(`data-admin-page="${id}"`), `${id} navigation exists`);
     assert.match(html, new RegExp(`id="page-${id}"`), `${id} panel exists`);
@@ -62,8 +62,8 @@ test('operator dashboard exposes ten unique destinations and guarded states', ()
   assert.match(html, /id="login"/);
   assert.match(html, /id="denied"/);
   assert.match(html, /id="dashboard"/);
-  assert.match(html, /styles\.css\?v=20261204-kitchen-activity/);
-  assert.match(html, /admin-v3\.js\?v=20261204-kitchen-activity/);
+  assert.match(html, /styles\.css\?v=20261205-marketing-log/);
+  assert.match(html, /admin-v3\.js\?v=20261205-marketing-log/);
   assert.match(script, /function navigateAdminPage\(pageId\)/);
 });
 
@@ -577,4 +577,20 @@ test('qualitative inventory states are readable without translating ingredient n
   assert.match(markup, /조금 남음/);
   assert.match(markup, /<del>low<\/del>/);
   assert.match(markup, /<ins>exact<\/ins>/);
+});
+
+test('marketing records escape user text and suppress unsafe source links', () => {
+  const start = script.indexOf('function marketingSource(');
+  const end = script.indexOf('async function loadMarketingWork(', start);
+  const renderer = new Function('escapeHtml', 'marketingChannels', 'marketingStates',
+    script.slice(start, end) + '; return marketingRow;')(
+    (value) => String(value ?? '').replace(/[&<>"']/g, (char) =>
+      ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'})[char]),
+    {threads: 'Threads'}, {scheduled: '예약 확인'},
+  );
+  const item = {work_date: '2026-12-05', channel: 'threads', state: 'scheduled', title: '<img src=x>'};
+  assert.match(renderer({...item, source_url: 'javascript:alert(1)'}), /&lt;img/);
+  assert.doesNotMatch(renderer({...item, source_url: 'javascript:alert(1)'}), /href=|<img/);
+  assert.doesNotMatch(renderer({...item, source_url: 'https://account:secret@example.org/'}), /href=/);
+  assert.match(renderer({...item, source_url: 'https://example.org/news'}), /href="https:\/\/example\.org\/news"/);
 });

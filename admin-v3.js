@@ -119,6 +119,7 @@ function navigateAdminPage(pageId) {
   byId('mobile-menu-toggle').setAttribute('aria-expanded', 'false');
   byId('mobile-menu-toggle').setAttribute('aria-label', '운영 메뉴 열기');
   if (pageId === 'community') loadCommunity();
+  if (pageId === 'marketing') loadMarketingWork();
   if (pageId === 'affiliate') loadAffiliateManagement();
   if (pageId === 'lifecycle') loadLifecycleManagement();
   if (pageId === 'users') loadUsers();
@@ -1956,3 +1957,155 @@ earliestPushSchedule.setMinutes(earliestPushSchedule.getMinutes() - earliestPush
 byId('push-scheduled-at').min = earliestPushSchedule.toISOString().slice(0, 16);
 updatePushAudienceControls();
 boot().catch((error) => status(`운영 화면을 열지 못했어요: ${error.message}`));
+
+const marketingChannels = {
+  threads: 'Threads', instagram: 'Instagram', naver_blog: '네이버 블로그', x: 'X',
+  youtube: 'YouTube', search: '검색 노출', website: '공식 웹', community: '커뮤니티',
+  store: '앱 스토어', other: '기타',
+};
+const marketingStates = { done: '완료 확인', scheduled: '예약 확인', needs_check: '후속 확인 필요' };
+const marketingForm = byId('marketing-form');
+const marketingDialog = byId('marketing-dialog');
+let marketingPage = 1;
+let marketingRequest = 0;
+let marketingDraft = null;
+let marketingSaving = false;
+
+for (const [name, options] of [['channel', marketingChannels], ['state', marketingStates]]) {
+  for (const [value, label] of Object.entries(options)) {
+    byId(`marketing-${name}`).add(new Option(label, value));
+    marketingForm.elements[name].add(new Option(label, value));
+  }
+  byId(`marketing-${name}`).onchange = () => loadMarketingWork(1);
+}
+
+function marketingSource(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && !url.username && !url.password ? url.href : '';
+  } catch {
+    return '';
+  }
+}
+
+function marketingRow(item) {
+  const source = marketingSource(item.source_url);
+  return `<tr>
+    <td data-label="날짜"><time datetime="${escapeHtml(item.work_date)}">${escapeHtml(item.work_date)}</time></td>
+    <td data-label="채널">${escapeHtml(marketingChannels[item.channel] ?? item.channel)}</td>
+    <td data-label="상태"><span class="marketing-state" data-state="${escapeHtml(item.state)}">${escapeHtml(marketingStates[item.state] ?? item.state)}</span></td>
+    <td data-label="내용"><strong>${escapeHtml(item.title)}</strong>
+      ${item.notes ? `<p>${escapeHtml(item.notes)}</p>` : ''}
+      ${source ? `<a href="${escapeHtml(source)}" target="_blank" rel="noopener noreferrer">출처 보기 <span aria-hidden="true">↗</span></a>` : ''}</td>
+    <td data-label="관리"><button class="secondary-button" type="button" data-marketing-edit aria-label="${escapeHtml(item.title)} 수정">수정</button></td>
+  </tr>`;
+}
+
+async function loadMarketingWork(page = marketingPage) {
+  marketingPage = page;
+  const request = ++marketingRequest;
+  const notice = byId('marketing-status');
+  const table = byId('marketing-table');
+  const pagination = byId('marketing-pagination');
+  notice.textContent = '마케팅 작업을 불러오는 중입니다.';
+  table.hidden = true;
+  pagination.hidden = true;
+  const { data, error } = await db.rpc('operator_list_marketing_work', {
+    p_channel: byId('marketing-channel').value || null,
+    p_state: byId('marketing-state').value || null,
+    p_page: page,
+  });
+  if (request !== marketingRequest) return;
+  if (error || !data) {
+    notice.textContent = '기록을 불러오지 못했습니다. 마케팅 메뉴를 다시 열어주세요.';
+    return;
+  }
+  const items = data.items ?? [];
+  if (!items.length && page > 1) {
+    await loadMarketingWork(page - 1);
+    return;
+  }
+  notice.textContent = items.length ? '' : '조건에 맞는 작업 기록이 없습니다.';
+  const list = byId('marketing-work-list');
+  list.innerHTML = items.map(marketingRow).join('');
+  list.querySelectorAll('[data-marketing-edit]').forEach((button, index) => {
+    button.onclick = () => openMarketingWork(items[index]);
+  });
+  table.hidden = items.length === 0;
+  pagination.hidden = !(page > 1 || data.has_next);
+  byId('marketing-page-number').textContent = `${page} 페이지`;
+  byId('marketing-prev').disabled = page <= 1;
+  byId('marketing-next').disabled = !data.has_next;
+}
+
+function openMarketingWork(item = null) {
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date());
+  marketingDraft = item ?? { id: crypto.randomUUID() };
+  const inputs = marketingForm.elements;
+  inputs.work_date.value = item?.work_date ?? today;
+  inputs.channel.value = item?.channel ?? (byId('marketing-channel').value || 'threads');
+  inputs.state.value = item?.state ?? 'done';
+  inputs.title.value = item?.title ?? '';
+  inputs.notes.value = item?.notes ?? '';
+  inputs.source_url.value = item?.source_url ?? '';
+  byId('marketing-dialog-title').textContent = item ? '작업 기록 수정' : '작업 기록 추가';
+  byId('marketing-form-status').textContent = '';
+  marketingDialog.showModal();
+  inputs.work_date.focus();
+}
+
+byId('marketing-add').onclick = () => openMarketingWork();
+byId('marketing-prev').onclick = () => loadMarketingWork(marketingPage - 1);
+byId('marketing-next').onclick = () => loadMarketingWork(marketingPage + 1);
+byId('marketing-cancel').onclick = () => marketingDialog.close();
+marketingDialog.oncancel = (event) => { if (marketingSaving) event.preventDefault(); };
+
+marketingForm.onsubmit = async (event) => {
+  event.preventDefault();
+  if (marketingSaving || !marketingDraft) return;
+  const values = new FormData(marketingForm);
+  const source = String(values.get('source_url')).trim();
+  const title = String(values.get('title')).trim();
+  const notice = byId('marketing-form-status');
+  if (!title || (source && !marketingSource(source))) {
+    notice.textContent = !title ? '작업 제목을 입력해 주세요.' : 'https://로 시작하는 링크를 입력해 주세요.';
+    return;
+  }
+
+  marketingSaving = true;
+  byId('marketing-save').disabled = true;
+  byId('marketing-cancel').disabled = true;
+  notice.textContent = '작업 기록을 저장하는 중입니다.';
+  try {
+    const { error } = await db.rpc('operator_save_marketing_work', {
+      p_id: marketingDraft.id,
+      p_expected_updated_at: marketingDraft.updated_at ?? null,
+      p_work_date: values.get('work_date'),
+      p_channel: values.get('channel'),
+      p_state: values.get('state'),
+      p_title: title,
+      p_notes: values.get('notes'),
+      p_source_url: source || null,
+    });
+    if (error?.code === '40001') {
+      notice.textContent = '다른 곳에서 기록이 변경되었습니다. 목록에서 최신 기록을 다시 열어주세요.';
+      void loadMarketingWork();
+      return;
+    }
+    if (error) throw error;
+
+    if (!marketingDraft.updated_at) {
+      byId('marketing-channel').value = '';
+      byId('marketing-state').value = '';
+    }
+    marketingDialog.close();
+    void loadMarketingWork(marketingDraft.updated_at ? marketingPage : 1);
+    status('마케팅 작업 기록을 저장했습니다.');
+  } catch {
+    notice.textContent = '저장하지 못했습니다. 입력한 날짜와 링크를 확인하고 다시 시도해 주세요.';
+  } finally {
+    marketingSaving = false;
+    byId('marketing-save').disabled = false;
+    byId('marketing-cancel').disabled = false;
+  }
+};

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>운영 대시보드 · 알뜰한끼</title>
-  <link rel="stylesheet" href="styles.css?v=20261204-kitchen-activity">
+  <link rel="stylesheet" href="styles.css?v=20261205-marketing-log">
 </head>
 <body class="admin-body">
   <header class="admin-header">
@@ -36,6 +36,7 @@
         <aside class="admin-sidebar" id="admin-sidebar" aria-label="운영 메뉴">
           <nav class="admin-nav" aria-label="운영 메뉴">
             <button class="admin-nav-button" type="button" data-admin-page="home" aria-current="page">홈 <span>사용 현황·처리할 일</span></button>
+            <button class="admin-nav-button" type="button" data-admin-page="marketing">마케팅 <span>채널별 작업·예약</span></button>
             <button class="admin-nav-button" type="button" data-admin-page="affiliate">쿠팡 제휴 <span>유입·재료·실적</span></button>
             <button class="admin-nav-button" type="button" data-admin-page="lifecycle">탈퇴·앱 이탈 <span>익명 집계</span></button>
             <button class="admin-nav-button" type="button" data-admin-page="community">커뮤니티 <span>레시피·후기·신고</span></button>
@@ -115,6 +116,42 @@
                 <div class="affiliate-report-link"><a class="secondary-button" href="https://console.firebase.google.com/project/today-hankki/analytics" target="_blank" rel="noopener noreferrer">Firebase Analytics 열기</a></div>
               </section>
             </div>
+          </section>
+
+          <section class="admin-page" id="page-marketing" data-page-panel="marketing" hidden>
+            <div class="admin-title">
+              <div><h1>마케팅 작업</h1><p class="user-page-intro">게시·예약, 댓글·팔로우, 검색 노출 점검을 채널별로 확인하세요.</p></div>
+              <button class="button" id="marketing-add" type="button">작업 기록 추가</button>
+            </div>
+            <section class="admin-panel" aria-labelledby="marketing-list-title">
+              <div class="panel-title"><div><h2 id="marketing-list-title">작업 기록</h2><p class="ops-caption">등록된 작업의 마지막 확인 상태입니다. 날짜는 한국 시간 기준입니다.</p></div></div>
+              <div class="module-toolbar marketing-filters">
+                <label>채널 <select id="marketing-channel"><option value="">전체 채널</option></select></label>
+                <label>상태 <select id="marketing-state"><option value="">전체 상태</option></select></label>
+              </div>
+              <p id="marketing-status" class="marketing-status" role="status"></p>
+              <div class="table-wrap admin-table-cards marketing-table" id="marketing-table" hidden>
+                <table><thead><tr><th scope="col">날짜</th><th scope="col">채널</th><th scope="col">상태</th><th scope="col">내용</th><th scope="col">관리</th></tr></thead><tbody id="marketing-work-list"></tbody></table>
+              </div>
+              <div class="admin-pagination marketing-pagination" id="marketing-pagination" hidden>
+                <button class="secondary-button" id="marketing-prev" type="button">이전</button><span id="marketing-page-number"></span><button class="secondary-button" id="marketing-next" type="button">다음</button>
+              </div>
+            </section>
+            <dialog class="admin-confirm-dialog marketing-dialog" id="marketing-dialog" aria-labelledby="marketing-dialog-title">
+              <form id="marketing-form">
+                <h2 id="marketing-dialog-title">마케팅 작업 기록</h2>
+                <div class="marketing-form-grid">
+                  <label>작업·예약 날짜<input name="work_date" type="date" required></label>
+                  <label>채널<select name="channel" required></select></label>
+                  <label>상태<select name="state" required></select></label>
+                </div>
+                <label>작업 제목<input name="title" maxlength="120" required></label>
+                <label>메모<textarea name="notes" maxlength="800" rows="3" placeholder="확인한 결과와 다음으로 확인할 내용을 남기세요."></textarea></label>
+                <label>출처 링크<input name="source_url" type="url" maxlength="800" placeholder="https://"></label>
+                <p id="marketing-form-status" role="status"></p>
+                <div class="review-actions"><button class="secondary-button" id="marketing-cancel" type="button">취소</button><button class="button" id="marketing-save" type="submit">저장</button></div>
+              </form>
+            </dialog>
           </section>
 
           <section class="admin-page" id="page-affiliate" data-page-panel="affiliate" hidden>
@@ -255,6 +292,6 @@
     <p class="admin-status" id="status" role="status" aria-live="polite"></p>
   </main>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
-  <script defer src="admin-v3.js?v=20261204-kitchen-activity"></script>
+  <script defer src="admin-v3.js?v=20261205-marketing-log"></script>
 </body>
 </html>

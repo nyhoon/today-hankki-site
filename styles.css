@@ -401,3 +401,23 @@
 .kitchen-activity-list dt{color:#4d6057}
 .kitchen-activity-list dd{margin:0}
 @media(max-width:760px){.admin-detail.kitchen-detail{width:100vw;padding:0 16px 24px}}
+
+.marketing-filters{padding:0 18px;margin:0}
+.marketing-filters select{min-height:44px}
+.marketing-status{margin:0;padding:14px 18px;color:#4d6057}
+.marketing-status:empty{display:none}
+.marketing-table th,.marketing-table td{white-space:normal;vertical-align:top}
+.marketing-table time,.marketing-state{white-space:nowrap}
+.marketing-table td p{margin:4px 0;color:#4d6057;overflow-wrap:anywhere}
+.marketing-table a{display:inline-block;margin-top:4px;color:#17463b;text-decoration:underline;text-underline-offset:3px}
+.marketing-state{display:inline-block;padding:3px 8px;border-radius:6px;background:#edf1e8;color:#17463b;font-weight:700}
+.marketing-state[data-state=scheduled]{background:#e7eff8;color:#234a74}
+.marketing-state[data-state=needs_check]{background:#f8edda;color:#734b18}
+.marketing-pagination{padding:14px 18px}
+.marketing-dialog{width:min(570px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+.marketing-dialog form{display:grid;gap:12px}
+.marketing-dialog form label{display:grid;gap:4px}
+.marketing-form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr));gap:10px}
+.marketing-dialog input,.marketing-dialog select,.marketing-dialog textarea{width:100%;min-height:44px;padding:8px 10px;border:1px solid #bdc9bf;border-radius:8px;background:#fff;color:#17463b;font:inherit}
+.marketing-dialog textarea{resize:vertical}
+.marketing-dialog h2,.marketing-dialog p{margin:0}
