@@ -15,3 +15,16 @@ for (const text of ['&lt;img','있어요','조금 남음','50 g','소비기한 2
 assert(context.kitchenInventoryMarkup({total:0,items:[]}).includes('보관 중인 재료가 없습니다'));
 assert(!output.includes('data-role-save'));
 console.log('Inventory renderer: escaping, quantity states, dates, empty state, read-only passed.');
+
+const kitchenOutput = context.kitchenInventoryMarkup({total:1,items:[
+  {id:'lot-1',name:'두부',quantity:2,unit:'개',created_by_name:'<등록자>',last_actor_name:'김편집',last_event_type:'used'}
+]}, true);
+for (const text of ['data-kitchen-lot="lot-1"', '&lt;등록자&gt;', '김편집', '사용']) assert(kitchenOutput.includes(text), text);
+
+const activity = context.kitchenActivityMarkup([
+  {name:'<script>',actor_name:'김편집',event_type:'used',before_state:{quantity:3,unit:'개'},after_state:{quantity:2,unit:'개'}},
+  {name:'우유',event_type:'discarded',delta:-1,unit:'개'}
+]);
+for (const text of ['&lt;script&gt;', '김편집', '3 개 → 2 개', '작업자 기록 없음', '-1 개']) assert(activity.includes(text), text);
+assert(!activity.includes('<script>'));
+assert(context.kitchenActivityMarkup([]).includes('조건에 맞는 재료 변경 기록이 없습니다'));

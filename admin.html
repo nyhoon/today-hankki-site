@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex,nofollow">
   <title>운영 대시보드 · 알뜰한끼</title>
-  <link rel="stylesheet" href="styles.css?v=20261204-ops-overview">
+  <link rel="stylesheet" href="styles.css?v=20261204-kitchen-activity">
 </head>
 <body class="admin-body">
   <header class="admin-header">
@@ -184,7 +184,7 @@
             <div class="module-toolbar"><label class="search-field">키친 이름·멤버 <input id="kitchens-search" type="search"></label><button class="secondary-button" id="kitchens-search-button" type="button">검색</button></div>
             <div class="admin-panel"><div class="panel-title"><h2>전체 절약 기록</h2></div><p id="kitchens-savings" aria-live="polite">불러오는 중이에요…</p></div>
             <div class="admin-panel"><div class="panel-title"><h2>키친 목록</h2><span id="kitchens-total">-</span></div><div id="kitchens-list" class="admin-record-list"></div><div class="admin-pagination" id="kitchens-pagination"></div></div>
-            <aside class="admin-detail" id="kitchens-detail" aria-label="선택한 키친 상세" hidden></aside>
+            <aside class="admin-detail kitchen-detail" id="kitchens-detail" aria-label="선택한 키친 상세" hidden></aside>
           </section>
 
           <section class="admin-page" id="page-catalog" data-page-panel="catalog" hidden>
@@ -255,6 +255,6 @@
     <p class="admin-status" id="status" role="status" aria-live="polite"></p>
   </main>
   <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
-  <script defer src="admin-v3.js?v=20261204-ops-overview"></script>
+  <script defer src="admin-v3.js?v=20261204-kitchen-activity"></script>
 </body>
 </html>

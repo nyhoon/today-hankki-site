@@ -377,3 +377,27 @@
 .user-profile-times dt{color:#40564b}
 .user-profile-times dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}
 @media(max-width:520px){.ops-summary .admin-stat-card{overflow-wrap:anywhere}.admin-content .admin-stats.ops-summary{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.ops-summary .admin-stat-card small{font-size:11px}}
+
+.admin-detail.kitchen-detail{width:min(900px,78vw);padding:0 28px 28px;overscroll-behavior:contain}
+.kitchen-detail-heading{padding:26px 0 14px;overflow-wrap:anywhere}
+.kitchen-detail-heading h2{margin:8px 0}
+.kitchen-detail-heading p{margin:6px 0;color:#4d6057}
+.kitchen-detail-nav{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;gap:8px;padding:10px 0;background:#fffdf8;border-bottom:1px solid #d7dfd2}
+.kitchen-detail-nav button{border:1px solid #cbd5cb;border-radius:8px;padding:9px 12px;background:#fff;color:#1a493c;font:inherit;font-weight:700;cursor:pointer}
+.kitchen-detail-nav button[aria-pressed=true]{background:#17463b;border-color:#17463b;color:#fff}
+.kitchen-detail section h3{margin:22px 0 6px}
+.kitchen-detail section>p{margin:6px 0 12px;color:#4d6057}
+.kitchen-detail .inventory-readonly-table small{display:block;margin-top:3px;color:#4d6057}
+.kitchen-item-link{padding:4px 0;border:0;background:transparent;color:#17463b;text-align:left;text-decoration:underline;text-underline-offset:3px;font:inherit;font-weight:700;cursor:pointer}
+.kitchen-activity-filters{margin:12px 0}
+.kitchen-activity-list{display:grid;gap:10px;padding:0;list-style:none}
+.kitchen-detail .kitchen-activity-list li{padding:14px 16px;border:1px solid #d7dfd2;border-radius:10px;background:#fff;overflow-wrap:anywhere}
+.kitchen-event-heading{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.kitchen-event-heading time,.kitchen-activity-list p{color:#4d6057;font-size:13px}
+.kitchen-activity-list .kitchen-event-label{float:none;padding:1px 8px;border-radius:7px;background:#e8efe5;color:#17463b;font-size:12px;font-weight:700}
+.kitchen-activity-list h4{margin:6px 0;font-size:16px}
+.kitchen-activity-list dl,.kitchen-activity-list p{margin:4px 0}
+.kitchen-activity-list dl div{display:flex;flex-wrap:wrap;gap:0 10px;font-size:14px}
+.kitchen-activity-list dt{color:#4d6057}
+.kitchen-activity-list dd{margin:0}
+@media(max-width:760px){.admin-detail.kitchen-detail{width:100vw;padding:0 16px 24px}}

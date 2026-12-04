@@ -556,53 +556,229 @@ function bindInventoryButtons(panel) {
 }
 
 /* KITCHEN_INVENTORY_RENDERER_START */
-function kitchenInventoryMarkup(data) {
-  const quantity = (item) => item.quantity_state === 'present' ? '있어요' : item.quantity_state === 'low' ? '조금 남음' : `${item.quantity} ${item.unit}`;
-  const kinds = { consume_by: '소비기한', sell_by: '유통기한', best_before: '품질유지기한', manufactured: '제조일', unknown: '날짜 미확인' };
-  const items = (data.items ?? []).map((item) => `<tr><th scope="row">${escapeHtml(item.name)}</th><td>${escapeHtml(item.location)}</td><td>${escapeHtml(quantity(item))}</td><td>${escapeHtml(kinds[item.date_kind] || item.date_kind)}${item.label_date ? ` ${escapeHtml(item.label_date)}` : ''}${item.label_date && !item.date_verified ? ' · 확인 필요' : ''}</td><td>${escapeHtml(dateText(item.updated_at))}</td></tr>`).join('');
-  return `<p>현재 보관 재료 ${escapeHtml(data.total ?? 0)}개 · 읽기 전용 · 조회 기록이 남습니다.</p>${items ? `<div class="inventory-readonly-table"><table><thead><tr><th>재료</th><th>보관</th><th>수량·상태</th><th>표시 날짜</th><th>최근 수정</th></tr></thead><tbody>${items}</tbody></table></div>` : '<p class="empty-admin">현재 보관 중인 재료가 없습니다.</p>'}`;
+const kitchenEventLabels = {
+  created: '추가', used: '사용', discarded: '폐기', opened: '개봉',
+  quantity_changed: '수량 변경', metadata_changed: '정보 수정', deleted: '삭제',
+};
+
+const kitchenDateKinds = {
+  consume_by: '소비기한', sell_by: '유통기한', best_before: '품질유지기한',
+  manufactured: '제조일', unknown: '날짜 미확인',
+};
+
+function kitchenQuantity(item) {
+  if (item.quantity_state === 'present') return '있어요';
+  if (item.quantity_state === 'low') return '조금 남음';
+  return item.quantity == null ? '' : [item.quantity, item.unit].filter((value) => value != null).join(' ');
+}
+
+function kitchenLabelDate(item) {
+  if (!item.label_date) return kitchenDateKinds[item.date_kind] ?? '';
+  return [kitchenDateKinds[item.date_kind], item.label_date].filter(Boolean).join(' ') +
+    (item.date_verified ? '' : ' · 확인 필요');
+}
+
+function kitchenInventoryMarkup(data, showActors = false) {
+  const items = (data.items ?? []).map((item) => `<tr><th scope="row">${showActors ?
+    `<button class="kitchen-item-link" type="button" data-kitchen-lot="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button>` :
+    escapeHtml(item.name)}</th><td>${escapeHtml(item.location)}</td><td>${escapeHtml(kitchenQuantity(item))}</td><td>${escapeHtml(kitchenLabelDate(item) || '—')}</td>
+    ${showActors ? `<td>${escapeHtml(item.created_by_name || '기록 없음')}</td><td><strong>${escapeHtml(item.last_actor_name || '기록 없음')}</strong><small>${item.last_event_type ? escapeHtml(kitchenEventLabels[item.last_event_type] ?? '상태 변경') + ' · ' : ''}${escapeHtml(dateText(item.last_event_at || item.updated_at))}</small></td>` :
+    `<td>${escapeHtml(dateText(item.updated_at))}</td>`}</tr>`).join('');
+  return `<p>현재 보관 재료 ${escapeHtml(data.total ?? 0)}개 · 읽기 전용 · 조회 기록이 남습니다.</p>${items ? `<div class="inventory-readonly-table"><table><thead><tr><th>재료</th><th>보관</th><th>수량·상태</th><th>표시 날짜</th>${showActors ? '<th>등록자</th><th>최근 변경</th>' : '<th>최근 수정</th>'}</tr></thead><tbody>${items}</tbody></table></div>` : '<p class="empty-admin">현재 보관 중인 재료가 없습니다.</p>'}`;
+}
+
+function kitchenActivityMarkup(items) {
+  if (!items.length) return '<p class="empty-admin">조건에 맞는 재료 변경 기록이 없습니다.</p>';
+  const fields = [
+    ['이름', (state) => state.name],
+    ['수량·상태', kitchenQuantity],
+    ['보관 위치', (state) => state.location],
+    ['표시 날짜', kitchenLabelDate],
+    ['개봉', (state) => state.opened_at ? dateText(state.opened_at) : ''],
+  ];
+  return `<ol class="kitchen-activity-list">${items.map((item) => {
+    const before = item.before_state;
+    const after = item.after_state;
+    const changes = fields.flatMap(([label, format]) => {
+      const from = before ? format(before) : '';
+      const to = after ? format(after) : '';
+      if ((!from && !to) || from === to) return [];
+      const value = before && after ? `${from || '미입력'} → ${to || '미입력'}` : to || from;
+      return [`<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`];
+    });
+    if (!changes.length && Number(item.delta)) {
+      changes.push(`<div><dt>수량 변화</dt><dd>${item.delta > 0 ? '+' : ''}${escapeHtml(item.delta)} ${escapeHtml(item.unit)}</dd></div>`);
+    }
+    const description = changes.length ? `<dl>${changes.join('')}</dl>` : '<p>저장된 세부 변경값이 없습니다.</p>';
+    return `<li><div class="kitchen-event-heading"><time datetime="${escapeHtml(item.created_at)}">${escapeHtml(dateText(item.created_at))}</time><strong>${escapeHtml(item.actor_name || '작업자 기록 없음')}</strong><span class="kitchen-event-label">${escapeHtml(kitchenEventLabels[item.event_type] ?? '상태 변경')}</span></div><h4>${escapeHtml(item.name || '재료명 기록 없음')}</h4>${description}</li>`;
+  }).join('')}</ol>`;
 }
 /* KITCHEN_INVENTORY_RENDERER_END */
 
-async function loadKitchenInventory(content, id, page = 1) {
+async function loadKitchenInventory(content, id, page = 1, onOpenActivity) {
   content.innerHTML = '<p role="status">보관 재료를 불러오는 중이에요…</p>';
   const { data, error } = await db.rpc('operator_list_kitchen_inventory', { p_kitchen_id: id, p_page: page, p_page_size: 50 });
   if (!content.isConnected) return;
   if (error) { content.innerHTML = '<p role="alert">보관 재료를 불러오지 못했어요. 다시 열어주세요.</p>'; return; }
-  content.innerHTML = kitchenInventoryMarkup(data);
+  content.innerHTML = kitchenInventoryMarkup(data, Boolean(onOpenActivity));
+  content.querySelectorAll('[data-kitchen-lot]').forEach((button) => {
+    button.onclick = () => onOpenActivity(button.dataset.kitchenLot, button.textContent);
+  });
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   if (pages > 1) {
     content.insertAdjacentHTML('beforeend', `<div class="admin-pagination"><button class="secondary-button" data-inventory-prev ${page <= 1 ? 'disabled' : ''}>이전</button><span>${page} / ${pages}</span><button class="secondary-button" data-inventory-next ${page >= pages ? 'disabled' : ''}>다음</button></div>`);
-    content.querySelector('[data-inventory-prev]').onclick = () => loadKitchenInventory(content, id, page - 1);
-    content.querySelector('[data-inventory-next]').onclick = () => loadKitchenInventory(content, id, page + 1);
+    content.querySelector('[data-inventory-prev]').onclick = () => loadKitchenInventory(content, id, page - 1, onOpenActivity);
+    content.querySelector('[data-inventory-next]').onclick = () => loadKitchenInventory(content, id, page + 1, onOpenActivity);
   }
 }
 
 function kitchenDetailMarkup(kitchen) {
-  const members = (kitchen.members ?? []).map((member) => `<li><strong>${escapeHtml(member.display_name || '닉네임 없음')}</strong> · ${escapeHtml(member.role)} · 가입 ${escapeHtml(dateText(member.joined_at))}${member.role !== 'owner' ? `<label class="inline-control">권한 <select data-member-role="${escapeHtml(member.user_id)}"><option value="editor" ${member.role === 'editor' ? 'selected' : ''}>편집자</option><option value="viewer" ${member.role === 'viewer' ? 'selected' : ''}>조회자</option></select></label><button class="secondary-button" data-role-save="${escapeHtml(member.user_id)}" type="button">권한 저장</button>` : ' · 소유자 보호'}</li>`).join('');
-  const invites = (kitchen.invites ?? []).map((invite) => `<li>${escapeHtml(invite.role)} · ${invite.accepted_at ? '수락됨' : invite.revoked_at ? '취소됨' : new Date(invite.expires_at) < new Date() ? '만료됨' : '대기 중'} · 만료 ${escapeHtml(dateText(invite.expires_at))}${!invite.accepted_at && !invite.revoked_at && new Date(invite.expires_at) > new Date() ? `<button class="secondary-button" data-invite-revoke="${escapeHtml(invite.id)}" type="button">초대 취소</button>` : ''}</li>`).join('') || '<li>초대 기록이 없습니다.</li>';
+  const roles = { owner: '소유자', editor: '편집자', viewer: '조회자' };
+  const members = (kitchen.members ?? []).map((member) => `<li><strong>${escapeHtml(member.display_name || '닉네임 없음')}</strong> · ${escapeHtml(roles[member.role] ?? member.role)} · 가입 ${escapeHtml(dateText(member.joined_at))}${member.role !== 'owner' ? `<label class="inline-control">권한 <select data-member-role="${escapeHtml(member.user_id)}"><option value="editor" ${member.role === 'editor' ? 'selected' : ''}>편집자</option><option value="viewer" ${member.role === 'viewer' ? 'selected' : ''}>조회자</option></select></label><button class="secondary-button" data-role-save="${escapeHtml(member.user_id)}" type="button">권한 저장</button>` : ' · 소유자 보호'}</li>`).join('');
+  const invites = (kitchen.invites ?? []).map((invite) => `<li>${escapeHtml(roles[invite.role] ?? invite.role)} · ${invite.accepted_at ? '수락됨' : invite.revoked_at ? '취소됨' : new Date(invite.expires_at) < new Date() ? '만료됨' : '대기 중'} · 만료 ${escapeHtml(dateText(invite.expires_at))}${!invite.accepted_at && !invite.revoked_at && new Date(invite.expires_at) > new Date() ? `<button class="secondary-button" data-invite-revoke="${escapeHtml(invite.id)}" type="button">초대 취소</button>` : ''}</li>`).join('') || '<li>초대 기록이 없습니다.</li>';
   const archive = kitchen.archived_at ? `<button class="button" data-kitchen-restore="${escapeHtml(kitchen.id)}" type="button">키친 복구</button>` : `<button class="danger-button" data-kitchen-archive="${escapeHtml(kitchen.id)}" data-kitchen-name="${escapeHtml(kitchen.name)}" type="button">키친 보관</button>`;
-  return `<button class="detail-close secondary-button" data-kitchen-close type="button">닫기</button><p class="eyebrow">${kitchen.archived_at ? '보관된 키친' : '키친 상세'}</p><h2>${escapeHtml(kitchen.name)}</h2><p>생성 ${escapeHtml(dateText(kitchen.created_at))} · 재고 ${escapeHtml(kitchen.inventory_count)}건 · 미완료 장보기 ${escapeHtml(kitchen.shopping_open)}건</p>${kitchen.archive_reason ? `<p>보관 사유: ${escapeHtml(kitchen.archive_reason)}</p>` : ''}<button class="secondary-button" data-user-inventory="${escapeHtml(kitchen.id)}" type="button">보관 재료 보기</button><div data-inventory-content hidden></div><h3>절약 기록</h3><p data-kitchen-savings aria-live="polite">불러오는 중이에요…</p><h3>멤버</h3><ul class="ops-member-list">${members || '<li>멤버가 없습니다.</li>'}</ul><h3>초대 기록</h3><ul>${invites}</ul>${archive}`;
+  const actors = (kitchen.members ?? []).map((member) => `<option value="${escapeHtml(member.user_id)}">${escapeHtml(member.display_name || '닉네임 없음')}</option>`).join('');
+  return `<header class="kitchen-detail-heading">
+    <button class="detail-close secondary-button" data-kitchen-close type="button">닫기</button>
+    <p class="eyebrow">${kitchen.archived_at ? '보관된 키친' : '키친 상세'}</p>
+    <h2>${escapeHtml(kitchen.name)}</h2>
+    <p>멤버 ${kitchen.members?.length ?? 0}명 · 미완료 장보기 ${escapeHtml(kitchen.shopping_open)}건 · 개설 ${escapeHtml(dateText(kitchen.created_at))}</p>
+    ${kitchen.archive_reason ? `<p>보관 사유 ${escapeHtml(kitchen.archive_reason)}</p>` : ''}
+  </header>
+  <nav class="kitchen-detail-nav" aria-label="키친 상세 메뉴">
+    <button type="button" data-kitchen-view="inventory" aria-controls="kitchen-current-inventory" aria-pressed="true">보관 재료</button>
+    <button type="button" data-kitchen-view="activity" aria-controls="kitchen-inventory-activity" aria-pressed="false">재료 변경 이력</button>
+    <button type="button" data-kitchen-view="members" aria-controls="kitchen-members-detail" aria-pressed="false">멤버·초대</button>
+  </nav>
+  <section id="kitchen-current-inventory" data-kitchen-section="inventory">
+    <h3>보관 재료</h3><p>재료 이름을 누르면 해당 재료의 변경 이력을 볼 수 있어요.</p><div data-kitchen-inventory></div>
+  </section>
+  <section id="kitchen-inventory-activity" data-kitchen-section="activity" hidden>
+    <h3>재료 변경 이력</h3>
+    <p>최근 90일 동안의 등록, 사용, 폐기와 수량·보관 정보 변경을 최근 순으로 봅니다.</p>
+    <div class="module-toolbar kitchen-activity-filters">
+      <label>작업자 <select data-kitchen-actor><option value="">전체 작업자</option>${actors}</select></label>
+      <button class="secondary-button" type="button" data-kitchen-clear-lot hidden></button>
+    </div>
+    <div data-kitchen-events aria-live="polite"></div>
+  </section>
+  <section id="kitchen-members-detail" data-kitchen-section="members" hidden>
+    <h3>멤버</h3><ul class="ops-member-list">${members || '<li>멤버가 없습니다.</li>'}</ul>
+    <h3>초대 기록</h3><ul>${invites}</ul>
+    <h3>절약 기록</h3><p data-kitchen-savings aria-live="polite"></p>${archive}
+  </section>`;
+
 }
 
-async function openKitchenDetail(id) {
+function bindKitchenViews(panel, id, initialView) {
+  const activity = panel.querySelector('[data-kitchen-events]');
+  const actor = panel.querySelector('[data-kitchen-actor]');
+  const clearLot = panel.querySelector('[data-kitchen-clear-lot]');
+  let lot = null;
+  let requestNumber = 0;
+  let loadedInventory = false;
+  let loadedActivity = false;
+  let loadedMembers = false;
+
+  async function loadActivity(page = 1) {
+    const request = ++requestNumber;
+    activity.innerHTML = '<p role="status">변경 이력을 불러오는 중이에요…</p>';
+    const { data, error } = await db.rpc('operator_list_kitchen_inventory_activity', {
+      p_kitchen_id: id, p_actor_id: actor.value || null, p_lot_id: lot, p_page: page,
+    });
+    if (!activity.isConnected || request !== requestNumber) return;
+    if (error || !data) {
+      activity.innerHTML = '<p role="alert">재료 변경 이력을 불러오지 못했어요.</p><button class="secondary-button" type="button">다시 시도</button>';
+      activity.querySelector('button').onclick = () => loadActivity(page);
+      return;
+    }
+    activity.innerHTML = kitchenActivityMarkup(data.items ?? []);
+    if (page > 1 || data.has_next) {
+      activity.insertAdjacentHTML('beforeend', `<div class="admin-pagination"><button class="secondary-button" type="button" data-event-prev ${page <= 1 ? 'disabled' : ''}>이전</button><span>${page} 페이지</span><button class="secondary-button" type="button" data-event-next ${data.has_next ? '' : 'disabled'}>다음</button></div>`);
+      activity.querySelector('[data-event-prev]').onclick = () => loadActivity(page - 1);
+      activity.querySelector('[data-event-next]').onclick = () => loadActivity(page + 1);
+    }
+  }
+
+  function selectView(view) {
+    panel.querySelectorAll('[data-kitchen-view]').forEach((button) => {
+      button.setAttribute('aria-pressed', String(button.dataset.kitchenView === view));
+    });
+    panel.querySelectorAll('[data-kitchen-section]').forEach((section) => {
+      section.hidden = section.dataset.kitchenSection !== view;
+    });
+    panel.scrollTop = 0;
+    if (view === 'inventory' && !loadedInventory) {
+      loadedInventory = true;
+      void loadKitchenInventory(panel.querySelector('[data-kitchen-inventory]'), id, 1, openLotActivity);
+    }
+    if (view === 'activity' && !loadedActivity) {
+      loadedActivity = true;
+      void loadActivity();
+    }
+    if (view === 'members' && !loadedMembers) {
+      loadedMembers = true;
+      void loadSavingsSummary(panel.querySelector('[data-kitchen-savings]'), id);
+    }
+  }
+
+  panel.querySelectorAll('[data-kitchen-view]').forEach((button) => {
+    button.onclick = () => {
+      if (button.dataset.kitchenView === 'activity' && lot) {
+        lot = null;
+        clearLot.hidden = true;
+        void loadActivity();
+      }
+      selectView(button.dataset.kitchenView);
+    };
+  });
+  actor.onchange = () => loadActivity();
+  clearLot.onclick = () => {
+    lot = null;
+    clearLot.hidden = true;
+    void loadActivity();
+  };
+  function openLotActivity(lotId, name) {
+    lot = lotId;
+    actor.value = '';
+    clearLot.textContent = `${name} 필터 해제 ×`;
+    clearLot.hidden = false;
+    loadedActivity = true;
+    selectView('activity');
+    panel.querySelector('[data-kitchen-view="activity"]').focus();
+    void loadActivity();
+  }
+
+  selectView(initialView);
+}
+
+async function openKitchenDetail(id, initialView = 'inventory') {
   const panel = byId('kitchens-detail');
   panel.hidden = false;
-  panel.innerHTML = '<p class="empty-admin">키친 상세를 불러오는 중이에요…</p>';
+  panel.innerHTML = '<button class="detail-close secondary-button" data-kitchen-close type="button">닫기</button><p class="empty-admin">키친 상세를 불러오는 중이에요…</p>';
+  const pending = panel.querySelector('[data-kitchen-close]');
+  pending.onclick = () => { panel.hidden = true; };
   const { data, error } = await db.rpc('operator_get_kitchen_detail', { p_kitchen_id: id });
+  if (!pending.isConnected || panel.hidden) return;
   if (error) panel.innerHTML = `<p class="empty-admin">키친 상세를 불러오지 못했어요: ${escapeHtml(error.message)}</p><button class="secondary-button" data-kitchen-close type="button">닫기</button>`;
   else {
     panel.innerHTML = kitchenDetailMarkup(data);
-    void loadSavingsSummary(panel.querySelector('[data-kitchen-savings]'), id);
+    bindKitchenViews(panel, id, initialView);
   }
-  bindInventoryButtons(panel);
-  panel.querySelector('[data-kitchen-close]').addEventListener('click', () => { panel.hidden = true; });
+  panel.scrollTop = 0;
+  const closeButton = panel.querySelector('[data-kitchen-close]');
+  closeButton.focus();
+  closeButton.onclick = () => {
+    panel.hidden = true;
+    panel.replaceChildren();
+    document.querySelector(`[data-kitchen-open="${CSS.escape(id)}"]`)?.focus();
+  };
   panel.querySelectorAll('[data-invite-revoke]').forEach((button) => button.addEventListener('click', async () => {
     const request = await requestReason('초대 취소', '아직 수락되지 않은 키친 초대 링크를 취소합니다.');
     if (!request) return;
     const result = await db.rpc('operator_revoke_invite', { p_invite_id: button.dataset.inviteRevoke, p_reason: request.reason });
     if (result.error) return status(`초대를 취소하지 못했어요: ${result.error.message}`);
-    await Promise.all([openKitchenDetail(id), loadKitchens()]);
+    await Promise.all([closeButton.isConnected && openKitchenDetail(id, 'members'), loadKitchens()]);
     status('초대를 취소했습니다.');
   }));
   panel.querySelectorAll('[data-role-save]').forEach((button) => button.addEventListener('click', async () => {
@@ -611,7 +787,7 @@ async function openKitchenDetail(id) {
     if (!request) return;
     const result = await db.rpc('operator_set_kitchen_member_role', { p_kitchen_id: id, p_user_id: button.dataset.roleSave, p_role: role, p_reason: request.reason });
     if (result.error) return status(`권한을 변경하지 못했어요: ${result.error.message}`);
-    await openKitchenDetail(id);
+    if (closeButton.isConnected) await openKitchenDetail(id, 'members');
     status('멤버 권한을 변경했습니다.');
   }));
   panel.querySelector('[data-kitchen-archive]')?.addEventListener('click', async (event) => {
@@ -619,7 +795,7 @@ async function openKitchenDetail(id) {
     if (!reason) return;
     const result = await db.rpc('operator_archive_kitchen', { p_kitchen_id: id, p_reason: reason, p_confirmation: confirmation });
     if (result.error) return status(`키친을 보관하지 못했어요: ${result.error.message}`);
-    await Promise.all([openKitchenDetail(id), loadKitchens()]);
+    await Promise.all([closeButton.isConnected && openKitchenDetail(id, 'members'), loadKitchens()]);
     status('키친을 보관했습니다.');
   });
   panel.querySelector('[data-kitchen-restore]')?.addEventListener('click', async () => {
@@ -627,7 +803,7 @@ async function openKitchenDetail(id) {
     if (!request) return;
     const result = await db.rpc('operator_restore_kitchen', { p_kitchen_id: id, p_reason: request.reason });
     if (result.error) return status(`키친을 복구하지 못했어요: ${result.error.message}`);
-    await Promise.all([openKitchenDetail(id), loadKitchens()]);
+    await Promise.all([closeButton.isConnected && openKitchenDetail(id, 'members'), loadKitchens()]);
     status('키친을 복구했습니다.');
   });
 }

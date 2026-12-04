@@ -62,8 +62,8 @@ test('operator dashboard exposes ten unique destinations and guarded states', ()
   assert.match(html, /id="login"/);
   assert.match(html, /id="denied"/);
   assert.match(html, /id="dashboard"/);
-  assert.match(html, /styles\.css\?v=20261204-ops-overview/);
-  assert.match(html, /admin-v3\.js\?v=20261204-ops-overview/);
+  assert.match(html, /styles\.css\?v=20261204-kitchen-activity/);
+  assert.match(html, /admin-v3\.js\?v=20261204-kitchen-activity/);
   assert.match(script, /function navigateAdminPage\(pageId\)/);
 });
 
