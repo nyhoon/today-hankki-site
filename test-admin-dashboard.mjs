@@ -25,6 +25,7 @@ const userActivityConsentMigration = await readFile(new URL('../today-hankki/sup
 const affiliateAnalyticsMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261004120000_saved_recipes_and_affiliate_search_metrics.sql', import.meta.url), 'utf8').catch(() => '');
 const affiliatePrivacyMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261004130000_publish_affiliate_search_privacy.sql', import.meta.url), 'utf8').catch(() => '');
 const affiliateAggregationMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261005100000_reliable_affiliate_handoff_aggregation.sql', import.meta.url), 'utf8').catch(() => '');
+const affiliateEntryVolatileMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261205120000_operator_affiliate_entry_detail_volatile.sql', import.meta.url), 'utf8').catch(() => '');
 const affiliateSearchTermsMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261005150000_affiliate_search_terms.sql', import.meta.url), 'utf8').catch(() => '');
 const affiliateTermDetailsMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261005170000_affiliate_search_term_details.sql', import.meta.url), 'utf8').catch(() => '');
 const ingredientCatalogExpansionMigration = await readFile(new URL('../today-hankki/supabase/migrations/20261005180000_expand_ingredient_catalog.sql', import.meta.url), 'utf8').catch(() => '');
@@ -63,7 +64,7 @@ test('operator dashboard exposes marketing and existing destinations and guarded
   assert.match(html, /id="denied"/);
   assert.match(html, /id="dashboard"/);
   assert.match(html, /styles\.css\?v=20261205-affiliate-detail/);
-  assert.match(html, /admin-v3\.js\?v=20261205-affiliate-detail/);
+  assert.match(html, /admin-v3\.js\?v=20261205-affiliate-detail-fix/);
   assert.match(script, /function navigateAdminPage\(pageId\)/);
 });
 
@@ -334,7 +335,7 @@ test('policy, operator, audit, and health screens use immutable or append-only s
 });
 
 test('public policy pages explain the new 90-day activity log and non-verified email signup', () => {
-  assert.match(privacyPage, /2026-10-05-v8/);
+  assert.match(privacyPage, /2026-12-05-v10/);
   assert.match(privacyPage, /가입·로그인/);
   assert.match(privacyPage, /최근 90일/);
   assert.match(privacyPage, /화면 열람 기록은 활동 상세에 복사하지 않습니다/);
@@ -351,10 +352,10 @@ test('privacy v7 activity detail is allowlisted, moderator-only, and retained fo
   assert.match(boundedActivityMigration, /interval '90 days'/);
   assert.match(boundedActivityMigration, /details',events\.details/);
   assert.match(boundedActivityMigration, /Moderator only/);
-  assert.match(privacyPage, /2026-10-05-v8/);
+  assert.match(privacyPage, /2026-12-05-v10/);
   assert.match(privacyPage, /바코드, 레시피·후기·신고 본문, 사진/);
   assert.match(privacyPage, /최신 이용약관·개인정보처리방침 동의를 확인한 뒤/);
-  assert.match(privacyPage, /최신 개인정보처리방침에 동의한 경우에만 기록하고 Firebase 분석 동의와는 별개입니다/);
+  assert.match(privacyPage, /이 기능은 기본 꺼짐이며 Firebase 분석·오류 보고와 별개로 동의할 수 있습니다/);
 });
 
 test('affiliate ingredient click totals are visible to operators and disclosed', () => {
@@ -365,7 +366,7 @@ test('affiliate ingredient click totals are visible to operators and disclosed',
   assert.match(affiliateAnalyticsMigration, /create table private\.affiliate_search_daily/);
   assert.match(affiliateAnalyticsMigration, /ingredient_id text/);
   assert.match(affiliateAnalyticsMigration, /not exists\s*\(\s*select 1 from public\.ingredients/i);
-  assert.match(privacyPage, /한국 날짜·진입 경로별 횟수/);
+  assert.match(privacyPage, /한국 날짜·진입 경로별 익명 횟수/);
   assert.match(privacyPage, /앱이 쿠팡 링크에 넣어 전달한 검색어는/);
   assert.match(affiliateAnalyticsMigration, /private\.has_current_policies/);
   assert.match(affiliateAnalyticsMigration, /Asia\/Seoul/);
@@ -396,7 +397,7 @@ test('outbound Coupang search terms are anonymous, bounded, disclosed, and visib
   assert.match(affiliateTermDetailsMigration, /ingredient_id/);
   assert.match(affiliateTermDetailsMigration, /p_page_size\s*>\s*100/);
   assert.match(affiliateSearchTermsMigration, /Current policy acceptance required/);
-  assert.match(privacyPage, /2026-10-05-v8/);
+  assert.match(privacyPage, /2026-12-05-v10/);
   assert.match(privacyPage, /앱이 쿠팡 링크에 넣어 전달한 검색어/);
   assert.match(privacyPage, /전화번호처럼 보이는 값은 검색어 통계에서 제외/);
   assert.match(privacyPage, /90일/);
@@ -442,7 +443,7 @@ test('account withdrawals and invalid FCM tokens are shown only as anonymous lif
   assert.match(lifecycleMigration, /grant execute on function public\.record_invalid_push_device\(uuid\) to service_role/i);
   assert.match(privacyPage, /탈퇴 완료 건수와 무효 FCM 토큰 건수는 개인 식별자·토큰 없이/);
   assert.match(privacyPage, /FCM 토큰 무효화는 앱 삭제 확정이 아닙니다/);
-  assert.match(privacyPage, /Android에서 Firebase Analytics를 허용한 경우/);
+  assert.match(privacyPage, /Android 앱 삭제 이벤트는 Firebase Analytics 보고서에서 확인/);
 });
 
 test('Coupang management separates browser handoffs from Coupang sales reports', () => {
@@ -487,6 +488,13 @@ test('Coupang dashboard counts open privacy-safe aggregated detail', () => {
   assert.match(affiliateDetailMigration, /private\.is_community_moderator\(\)/);
   assert.match(affiliateDetailMigration, /Moderator only/);
   assert.match(affiliateDetailMigration, /p_to - p_from > 90/);
+});
+
+test('consented affiliate detail remains writable for its audit record', () => {
+  assert.match(script, /db\.rpc\('operator_affiliate_entry_detail'/);
+  assert.match(affiliateEntryVolatileMigration, /operator_affiliate_entry_detail\([\s\S]*?language plpgsql volatile security definer/i);
+  assert.match(affiliateEntryVolatileMigration, /private\.record_operator_audit\('affiliate_entry_detail_viewed'/);
+  assert.doesNotMatch(affiliateEntryVolatileMigration, /language plpgsql stable security definer/i);
 });
 
 test('user detail is a single responsive workspace with consented ingredient history', () => {
@@ -563,10 +571,10 @@ test('account-linked ingredient searches are optional, canonical-only, and expir
   const detailRpc = userInsightsMigration.match(/create or replace function public\.operator_get_user_detail[\s\S]*?revoke all on function public\.operator_get_user_detail/)?.[0] ?? '';
   assert.match(detailRpc, /language plpgsql stable security definer/i);
   assert.doesNotMatch(detailRpc, /delete\s+from/i, 'read-only detail RPC does not delete expired rows');
-  assert.match(privacyPage, /2026-10-05-v8/);
-  assert.match(privacyPage, /계정별 재료 검색 이력/);
-  assert.match(privacyPage, /계정별 재료 검색 이력을 끄면 해당 계정 검색 이력을 바로 삭제/);
-  assert.match(privacyPage, /자유 입력 원문, 일부 입력, 수량, 키 입력 과정은 저장하지 않습니다/);
+  assert.match(privacyPage, /2026-12-05-v10/);
+  assert.match(privacyPage, /계정별 검색·쿠팡 이동 이력/);
+  assert.match(privacyPage, /해당 선택 설정을 끄면 연결된 검색·쿠팡 이동 이력을 즉시 삭제/);
+  assert.match(privacyPage, /검색어 원문, 입력 중인 글자, 수량은 계정에 연결하지 않습니다/);
 });
 
 test('qualitative inventory states are readable without translating ingredient names', () => {

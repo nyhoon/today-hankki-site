@@ -1525,7 +1525,7 @@ async function openAffiliateEntryDetail(eventDate, source = null, page = 1) {
     const ingredient = item.ingredient_name || '표준 재료 미연결';
     const sourceLabel = affiliateEntrySourceLabels[item.source] || item.source || '화면 미상';
     return `<article><strong>${escapeHtml(who)}</strong><span>${escapeHtml(ingredient)} · ${escapeHtml(sourceLabel)} · ${escapeHtml(time)}</span><small>${escapeHtml(item.email || '')}</small></article>`;
-  }).join('') || '<p class="empty-admin">이 날짜에 동의한 계정별 기록이 없습니다. 익명 집계만 보관 중일 수 있어요.</p>';
+  }).join('') || '<p class="empty-admin">동의한 계정별 기록이 없습니다. 계정별 화면·재료 기록은 새 앱 업데이트 후 설정 동의를 켠 이동부터 수집합니다. 이전 날짜는 익명 집계만 있으며 소급 생성되지 않습니다. 쿠팡 화면에서 직접 입력한 검색어는 앱이 읽지 않습니다.</p>';
   const pageSize = Number(payload.page_size || 25);
   byId('metric-pagination').innerHTML = identified > pageSize
     ? pageControl('affiliate-entry', page, identified, pageSize)
