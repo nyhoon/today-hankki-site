@@ -1484,13 +1484,64 @@ function renderAffiliateMetricDetails(title, rows, valueLabel = '외부 열기')
     return;
   }
   byId('metric-total').textContent = `${rows.reduce((sum, row) => sum + Number(row.count || 0), 0).toLocaleString('ko-KR')}건 · 날짜·화면별 익명 합계 (개별 이용자 내역 없음)`;
-  byId('metric-items').innerHTML = rows.map((row) => `<article><strong>${escapeHtml(row.label)}</strong><span>${escapeHtml(valueLabel)} ${Number(row.count || 0).toLocaleString('ko-KR')}건${row.detail ? ` · ${escapeHtml(row.detail)}` : ''}</span></article>`).join('') || '<p class="empty-admin">표시할 상세 집계가 없습니다.</p>';
+  byId('metric-items').innerHTML = rows.map((row) => `<article><strong>${escapeHtml(row.label)}</strong><span>${escapeHtml(valueLabel)} ${Number(row.count || 0).toLocaleString('ko-KR')}건${row.detail ? ` · ${escapeHtml(row.detail)}` : ''}</span>${row.entryDate ? `<button type="button" class="secondary-button" data-affiliate-entry-date="${escapeHtml(row.entryDate)}" data-affiliate-entry-source="${escapeHtml(row.entrySource || '')}">계정별 기록 보기</button>` : ''}</article>`).join('') || '<p class="empty-admin">표시할 상세 집계가 없습니다.</p>';
   byId('metric-pagination').innerHTML = '';
   if (!dialog.open) dialog.showModal();
 }
 
+const affiliateEntrySourceLabels = {
+  home_shopping: '홈 장보기', shopping_list: '재료 장보기',
+  recipe_detail: '레시피 상세', coupang_fresh: '쿠팡프레시 배너',
+};
+
+async function openAffiliateEntryDetail(eventDate, source = null, page = 1) {
+  const sourceText = source ? affiliateEntrySourceLabels[source] || source : '전체 화면';
+  const title = `${eventDate} · ${sourceText} 계정별 외부 열기`;
+  const dialog = byId('metric-dialog');
+  byId('metric-title').textContent = title;
+  byId('metric-total').textContent = '동의한 계정별 기록을 불러오는 중이에요…';
+  byId('metric-items').innerHTML = '';
+  byId('metric-pagination').innerHTML = '';
+  if (!dialog.open) dialog.showModal();
+  const { data, error } = await db.rpc('operator_affiliate_entry_detail', {
+    p_event_date: eventDate, p_source: source || null, p_page: page,
+  });
+  if (error) {
+    byId('metric-total').textContent = '상세 내역을 불러오지 못했어요.';
+    byId('metric-items').innerHTML = `<p class="empty-admin">${escapeHtml(error.message)}</p>`;
+    return;
+  }
+  const payload = data || {};
+  const total = Number(payload.total_clicks || 0);
+  const identified = Number(payload.identified_count || 0);
+  const anonymous = Number(payload.anonymous_count || 0);
+  byId('metric-total').textContent = `외부 열기 ${total.toLocaleString('ko-KR')}건 · 동의 계정 ${identified.toLocaleString('ko-KR')}건 · 익명/미연결 ${anonymous.toLocaleString('ko-KR')}건`;
+  const items = payload.items || [];
+  byId('metric-items').innerHTML = items.map((item) => {
+    const time = item.opened_at ? new Intl.DateTimeFormat('ko-KR', {
+      hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Seoul',
+    }).format(new Date(item.opened_at)) : '시간 미상';
+    const who = item.display_name || item.email || '이름 미설정';
+    const ingredient = item.ingredient_name || '표준 재료 미연결';
+    const sourceLabel = affiliateEntrySourceLabels[item.source] || item.source || '화면 미상';
+    return `<article><strong>${escapeHtml(who)}</strong><span>${escapeHtml(ingredient)} · ${escapeHtml(sourceLabel)} · ${escapeHtml(time)}</span><small>${escapeHtml(item.email || '')}</small></article>`;
+  }).join('') || '<p class="empty-admin">이 날짜에 동의한 계정별 기록이 없습니다. 익명 집계만 보관 중일 수 있어요.</p>';
+  const pageSize = Number(payload.page_size || 25);
+  byId('metric-pagination').innerHTML = identified > pageSize
+    ? pageControl('affiliate-entry', page, identified, pageSize)
+    : '';
+  document.querySelectorAll('[data-affiliate-entry-page]').forEach((button) => button.addEventListener('click', () => {
+    openAffiliateEntryDetail(eventDate, source, Number(button.dataset.affiliateEntryPage));
+  }));
+}
+
+document.addEventListener('click', (event) => {
+  const button = event.target.closest('[data-affiliate-entry-date]');
+  if (button) openAffiliateEntryDetail(button.dataset.affiliateEntryDate, button.dataset.affiliateEntrySource || null);
+});
+
 async function openAffiliateMetricDetail(kind, row = null) {
-  const sourceLabels = { shopping_list: '장보기', recipe_detail: '레시피 상세' };
+  const sourceLabels = affiliateEntrySourceLabels;
   const sourceText = (source) => sourceLabels[source] || source;
   const filtered = kind.startsWith('source_')
     ? affiliateDailyRows.filter((item) => item.source === row.sourceKey)
@@ -1499,6 +1550,7 @@ async function openAffiliateMetricDetail(kind, row = null) {
       : affiliateDailyRows;
   const metric = kind.endsWith('_known') || kind === 'summary_known' ? 'known'
     : kind.endsWith('_unmapped') || kind === 'summary_unmapped' ? 'unmapped' : 'total';
+  if (kind === 'date_total') return openAffiliateEntryDetail(row.date);
   if (kind === 'ingredient') {
     const title = `${row.ingredient_name} · 날짜별 외부 열기`;
     byId('metric-title').textContent = title;
@@ -1537,6 +1589,8 @@ async function openAffiliateMetricDetail(kind, row = null) {
     label: `${item.event_date} · ${sourceText(item.source)}`,
     count: metric === 'known' ? item.ingredient_click_count : metric === 'unmapped' ? item.unmapped_click_count : item.click_count,
     detail: `외부 열기 ${Number(item.click_count).toLocaleString('ko-KR')}건 · 확인 ${Number(item.ingredient_click_count).toLocaleString('ko-KR')}건 · 미확인 ${Number(item.unmapped_click_count).toLocaleString('ko-KR')}건`,
+    entryDate: metric === 'total' ? item.event_date : null,
+    entrySource: metric === 'total' ? item.source : null,
   })).filter((item) => metric === 'total' || item.count > 0);
   const title = kind.startsWith('source_') ? `${row.source} · ${labels[metric]} 날짜별 내역`
     : kind.startsWith('date_') ? `${row.date} · 진입 화면별 내역`
@@ -1561,7 +1615,7 @@ function renderAffiliateSearchTerms(data, error) {
     [
       ['검색어', (row) => row.search_term, 'term'],
       ['표준 재료 연결', (row) => row.match_status === 'matched' ? `연결 · ${row.ingredient_name}` : row.match_status === 'ambiguous' ? '확인 필요 · 이름 중복' : '미연결'],
-      ['진입 화면', (row) => ({ shopping_list: '장보기', recipe_detail: '레시피 상세' }[row.source] || row.source)],
+      ['진입 화면', (row) => (affiliateEntrySourceLabels[row.source] || row.source)],
       ['외부 열기', (row) => Number(row.click_count || 0).toLocaleString('ko-KR'), 'term'],
     ],
     '최근 30일 앱에서 쿠팡으로 전달한 검색어가 없습니다.',
@@ -1601,7 +1655,7 @@ function renderAffiliateManagement(dailyRows, ingredientRows, termRows, dailyErr
   byId('affiliate-known').textContent = dailyError ? '–' : known.toLocaleString('ko-KR');
   byId('affiliate-unmapped').textContent = dailyError ? '–' : unmapped.toLocaleString('ko-KR');
 
-  const sourceLabels = { shopping_list: '장보기', recipe_detail: '레시피 상세' };
+  const sourceLabels = affiliateEntrySourceLabels;
   const sources = new Map();
   const dates = new Map();
   for (const row of dailyRows) {

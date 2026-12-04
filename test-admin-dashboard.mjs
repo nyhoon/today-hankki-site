@@ -62,8 +62,8 @@ test('operator dashboard exposes marketing and existing destinations and guarded
   assert.match(html, /id="login"/);
   assert.match(html, /id="denied"/);
   assert.match(html, /id="dashboard"/);
-  assert.match(html, /styles\.css\?v=20261205-marketing-log/);
-  assert.match(html, /admin-v3\.js\?v=20261205-marketing-log/);
+  assert.match(html, /styles\.css\?v=20261205-affiliate-detail/);
+  assert.match(html, /admin-v3\.js\?v=20261205-affiliate-detail/);
   assert.match(script, /function navigateAdminPage\(pageId\)/);
 });
 
