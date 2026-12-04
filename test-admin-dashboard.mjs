@@ -62,8 +62,8 @@ test('operator dashboard exposes ten unique destinations and guarded states', ()
   assert.match(html, /id="login"/);
   assert.match(html, /id="denied"/);
   assert.match(html, /id="dashboard"/);
-  assert.match(html, /styles\.css\?v=20261106-inventory/);
-  assert.match(html, /admin-v3\.js\?v=20261113-weekly-savings/);
+  assert.match(html, /styles\.css\?v=20261204-ops-overview/);
+  assert.match(html, /admin-v3\.js\?v=20261204-ops-overview/);
   assert.match(script, /function navigateAdminPage\(pageId\)/);
 });
 
@@ -490,7 +490,7 @@ test('Coupang dashboard counts open privacy-safe aggregated detail', () => {
 });
 
 test('user detail is a single responsive workspace with consented ingredient history', () => {
-  assert.match(html, /사용자 프로필 한 화면에서 이어서 볼 수 있습니다/);
+  assert.match(html, /최근 앱 접속은 로그인 상태에서 앱을 열어 남은 기록/);
   assert.match(script, /classList\.add\('user-profile-detail'\)/);
   for (const section of ['user-profile-summary', 'user-profile-kitchens', 'user-profile-community', 'user-profile-privacy', 'user-profile-searches', 'user-profile-activity', 'user-profile-actions']) {
     assert.ok(script.includes(section), `${section} is present in the one-page user profile`);

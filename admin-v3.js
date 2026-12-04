@@ -95,6 +95,10 @@ function reportCard(report) {
 }
 
 const dateText = (value) => value ? new Date(value).toLocaleString('ko-KR') : '-';
+const appVisitText = (value) => value ? dateText(value) : '기록 없음';
+const opsTime = new Intl.DateTimeFormat('ko-KR', {
+  timeZone: 'Asia/Seoul', dateStyle: 'medium', timeStyle: 'short',
+});
 const metricRows = (items, targets = {}) => items.map(([label, value]) => {
   const target = targets[label];
   return target
@@ -146,6 +150,8 @@ function renderSnapshot(snapshot) {
     ['좋아요', community.likes ?? 0], ['팔로우', community.follows ?? 0], ['신고 대기', community.open_reports ?? 0],
   ], { '작성자': 'community:recipe:', '초안': 'community:recipe:draft', '검토 대기': 'community:recipe:pending', '공개': 'community:recipe:published', '숨김': 'community:recipe:hidden', '후기': 'community:review:', '좋아요': 'detail:likes', '팔로우': 'detail:follows', '신고 대기': 'community:report:open' });
   const kitchens = snapshot.kitchens ?? {};
+  byId('total-kitchen-count').textContent = kitchens.total ?? '–';
+  byId('inventory-lot-count').textContent = kitchens.inventory_lots ?? '–';
   byId('kitchen-summary').innerHTML = metricRows([
     ['키친', kitchens.total ?? 0], ['멤버', kitchens.members ?? 0], ['활성 초대', kitchens.active_invites ?? 0],
     ['만료 초대', kitchens.expired_invites ?? 0], ['보관 재료', kitchens.inventory_lots ?? 0], ['미완료 장보기', kitchens.shopping_open ?? 0],
@@ -374,7 +380,7 @@ function renderUsers(data) {
   const providerLabel = { google: 'Google', kakao: '카카오', email: '이메일' };
   byId('user-list').innerHTML = userRows.map((user) => {
     const providers = (user.providers ?? [user.provider]).map((provider) => providerLabel[provider] || provider).join(' · ');
-    return `<tr><td data-label="계정">${escapeHtml(user.email)}</td><td data-label="로그인">${escapeHtml(providers || '이메일')}</td><td data-label="닉네임">${escapeHtml(user.display_name || '닉네임 없음')}</td><td data-label="키친">${escapeHtml(user.kitchen || '없음')}</td><td data-label="최근 접속">${escapeHtml(dateText(user.last_seen_at))}</td><td data-label="가입일">${escapeHtml(dateText(user.created_at))}</td><td data-label="상세"><button class="secondary-button" data-user-open="${escapeHtml(user.id)}" type="button">보기</button></td></tr>`;
+    return `<tr><td data-label="계정">${escapeHtml(user.email)}</td><td data-label="로그인 방식">${escapeHtml(providers || '이메일')}</td><td data-label="닉네임">${escapeHtml(user.display_name || '닉네임 없음')}</td><td data-label="키친">${escapeHtml(user.kitchen || '없음')}</td><td data-label="최근 앱 접속">${escapeHtml(appVisitText(user.last_seen_at))}</td><td data-label="가입일">${escapeHtml(dateText(user.created_at))}</td><td data-label="상세"><button class="secondary-button" data-user-open="${escapeHtml(user.id)}" type="button">보기</button></td></tr>`;
   }).join('') || '<tr><td colspan="7">검색 결과가 없습니다.</td></tr>';
   byId('users-pagination').innerHTML = pageControl('user', userPage, Number(data.total) || 0, 25);
   document.querySelectorAll('[data-user-open]').forEach((button) => button.addEventListener('click', () => openUserDetail(button.dataset.userOpen)));
@@ -445,18 +451,23 @@ function userDetailMarkup(user, preview) {
   const action = locked ? '<p class="empty-admin">본인과 운영자 계정은 이용 제한 대상에서 제외됩니다.</p>' : `<button class="${user.is_banned ? 'secondary-button' : 'danger-button'}" data-user-ban="${escapeHtml(user.id)}" data-banned="${user.is_banned ? 'true' : 'false'}" type="button">${user.is_banned ? '이용 제한 해제' : '이용 제한'}</button>`;
   const stats = [
     ['키친', (user.kitchens ?? []).length], ['커뮤니티 레시피', community.recipes],
-    ['최근 90일 재료 검색', user.search_counts?.total], ['최근 활동', (user.activity ?? []).length],
+    ['최근 90일 재료 검색', user.search_counts?.total], ['표시된 활동 기록', (user.activity ?? []).slice(0, 50).length],
   ].map(([label, value]) => `<article><span>${escapeHtml(label)}</span><strong>${number(value)}</strong></article>`).join('');
   const platforms = (push.platforms ?? []).map((item) => item === 'ios' ? 'iOS' : item === 'android' ? 'Android' : item).join(' · ') || '등록된 기기 없음';
   return `<div class="user-profile-heading"><div><p class="eyebrow">ACCOUNT PROFILE</p><h2 id="user-profile-title" tabindex="-1">${escapeHtml(user.display_name || '닉네임 없음')}</h2><p>${escapeHtml(user.email)} · ${escapeHtml(providers)}</p></div><button class="secondary-button" data-user-close type="button">닫기</button></div>
-    <div id="user-profile-summary" class="user-profile-summary"><div><span>${user.is_banned ? '이용 제한 중' : '계정 상태'}</span><strong>${user.is_banned ? `제한 · ${escapeHtml(dateText(user.banned_until))}` : '이용 가능'}</strong><small>가입 ${escapeHtml(dateText(user.created_at))} · 최근 접속 ${escapeHtml(dateText(user.last_seen_at))} · 최근 로그인 ${escapeHtml(dateText(user.last_sign_in_at))}</small><p class="user-profile-note">최근 접속은 앱을 연 시각이고, 최근 로그인은 인증 시각입니다.</p></div><div class="user-profile-metrics">${stats}</div></div>
+    <div id="user-profile-summary" class="user-profile-summary"><div><span>${user.is_banned ? '이용 제한 중' : '계정 상태'}</span><strong>${user.is_banned ? `제한 · ${escapeHtml(dateText(user.banned_until))}` : '이용 가능'}</strong><dl class="user-profile-times">${[
+      ['가입일', dateText(user.created_at)],
+      ['최근 앱 접속', appVisitText(user.last_seen_at)],
+      ['최근 인증 로그인', appVisitText(user.last_sign_in_at)],
+      ['최근 기록된 활동', appVisitText(user.activity?.[0]?.at)],
+    ].map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></div><div class="user-profile-metrics">${stats}</div></div>
     <nav class="user-profile-nav" aria-label="사용자 상세 섹션">${[['user-profile-kitchens','키친'],['user-profile-community','커뮤니티'],['user-profile-privacy','동의·알림'],['user-profile-searches','재료 검색'],['user-profile-activity','활동'],['user-profile-actions','계정 조치']].map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')}</nav>
     <div class="user-profile-grid">
       <section id="user-profile-kitchens" class="user-profile-card"><p class="eyebrow">HOUSEHOLD</p><h3>키친과 사용 요약</h3><div class="user-profile-kitchens">${kitchens}</div><p class="user-profile-note">공유 냉장고의 재료 이름·수량은 여기 표시하지 않습니다.</p></section>
       <section id="user-profile-community" class="user-profile-card"><p class="eyebrow">COMMUNITY</p><h3>레시피와 참여</h3><div class="user-profile-community-metrics">${communityItems}</div><h4>최근 저장한 레시피</h4><ul class="user-profile-list">${savedRecipes}</ul></section>
       <section id="user-profile-privacy" class="user-profile-card"><p class="eyebrow">PREFERENCES</p><h3>동의와 알림</h3><div class="user-profile-consent"><strong>${consent.enabled ? '계정별 재료 검색 기록 동의' : '계정별 재료 검색 기록 미동의'}</strong><span>개인정보 버전 ${escapeHtml(consent.policy_version || '기록 없음')}</span><small>동의 ${escapeHtml(dateText(consent.consented_at))} · 철회 ${escapeHtml(dateText(consent.revoked_at))}</small></div><dl><div><dt>푸시 알림</dt><dd>${push.enabled ? '켜짐' : '꺼짐'}</dd></div><div><dt>활성 기기</dt><dd>${number(push.active_devices)}대 · ${escapeHtml(platforms)}</dd></div><div><dt>알림 종류</dt><dd>${[['expiry','기한'],['recipes','요리'],['kitchen','키친'],['shopping','장보기']].filter(([key])=>push[key]).map(([,label])=>label).join(' · ') || '선택 없음'}</dd></div></dl><h4>최근 약관 동의</h4><ul class="user-profile-list">${acceptedPolicies}</ul><p class="user-profile-note">기기 푸시 토큰과 원문 입력은 운영 화면에 노출하지 않습니다.</p></section>
       <section id="user-profile-searches" class="user-profile-card user-profile-search-card"><p class="eyebrow">INGREDIENT INTENT · LAST 90 DAYS</p><h3>검색한 재료</h3><p class="user-profile-note">사용자가 별도 동의한 경우에만 표준 재료와 검색 화면을 표시합니다. 자유 입력 원문과 수량은 저장하지 않습니다.</p><div class="user-profile-top-ingredients">${topIngredients}</div><ul class="user-profile-list user-profile-search-list">${searchEvents}</ul></section>
-      <section id="user-profile-activity" class="user-profile-card"><p class="eyebrow">RECENT ACTIVITY</p><h3>최근 90일 활동</h3><ul class="user-activity-list">${activity}</ul><p class="user-profile-note">재료·장보기는 항목 이름과 허용된 필드의 변경 전·후를 표시합니다. 바코드, 레시피·후기·신고 본문과 사진은 상세 로그에 넣지 않으며 90일 후 정리합니다.</p></section>
+      <section id="user-profile-activity" class="user-profile-card"><p class="eyebrow">RECENT ACTIVITY</p><h3>최근 90일 활동 · 최대 50건</h3><ul class="user-activity-list">${activity}</ul><p class="user-profile-note">재료·장보기는 항목 이름과 허용된 필드의 변경 전·후를 표시합니다. 바코드, 레시피·후기·신고 본문과 사진은 상세 로그에 넣지 않으며 90일 후 정리합니다.</p></section>
       <section id="user-profile-actions" class="user-profile-card user-profile-actions"><p class="eyebrow">ACCOUNT ACTIONS</p><h3>계정 조치와 탈퇴 영향</h3><p>${escapeHtml(preview.instruction || '계정 탈퇴는 앱에서 진행해야 합니다.')}</p><p>소유 키친 ${number(preview.owned_kitchens)}개 · 레시피 ${number(preview.community_recipes)}개 · 사진 ${number(preview.community_photos)}개</p>${action}</section>
     </div>`;
 }
@@ -1224,6 +1235,8 @@ async function moderateCommunityStatus(item, action) {
 }
 
 async function loadDashboard() {
+  const refresh = byId('ops-refresh-state');
+  refresh.textContent = '집계를 불러오는 중입니다.';
   status('운영 데이터를 불러오는 중이에요…');
   const [recipesResult, reportsResult, snapshotResult] = await Promise.all([
     db.rpc('operator_list_community_items', { p_kind: 'recipe', p_status: 'pending', p_page: 1, p_page_size: 5 }),
@@ -1231,7 +1244,12 @@ async function loadDashboard() {
     db.rpc('operator_dashboard_snapshot'),
   ]);
   const error = recipesResult.error || reportsResult.error || snapshotResult.error;
-  if (error) return status(`데이터를 불러오지 못했어요: ${error.message}`);
+  if (error) {
+    refresh.textContent = refresh.dataset.loadedAt
+      ? `갱신 실패 · 마지막 확인 ${refresh.dataset.loadedAt} (한국 시간)`
+      : '집계를 불러오지 못했습니다.';
+    return status(`데이터를 불러오지 못했어요: ${error.message}`);
+  }
   const pendingPage = recipesResult.data ?? { total: 0, items: [] };
   const reportPage = reportsResult.data ?? { total: 0, items: [] };
   const pending = pendingPage.items ?? [];
@@ -1241,13 +1259,15 @@ async function loadDashboard() {
   byId('pending-count').textContent = pendingPage.total;
   byId('report-count').textContent = reportPage.total;
   byId('published-count').textContent = snapshot.community?.published ?? '–';
-  byId('pending-label').textContent = `${pendingPage.total}건`;
-  byId('report-label').textContent = `${reportPage.total}건`;
+  byId('pending-label').textContent = `${pending.length} / 전체 ${pendingPage.total}건`;
+  byId('report-label').textContent = `${reports.length} / 전체 ${reportPage.total}건`;
   byId('pending-list').innerHTML = pending.length ? pending.map(recipeCard).join('') : '<p class="empty-admin">검토할 레시피가 없습니다.</p>';
   byId('report-list').innerHTML = reports.length ? reports.map(reportCard).join('') : '<p class="empty-admin">처리할 신고가 없습니다.</p>';
   document.querySelectorAll('[data-recipe]').forEach((button) => button.addEventListener('click', () => moderate(button.dataset.recipe, button.dataset.decision)));
   document.querySelectorAll('[data-report]').forEach((button) => button.addEventListener('click', () => resolveReport(button.dataset.report, button.dataset.hide === 'true')));
-  status('최신 운영 상태입니다.');
+  refresh.dataset.loadedAt = opsTime.format(new Date());
+  refresh.textContent = `마지막 확인 ${refresh.dataset.loadedAt} (한국 시간)`;
+  status('운영 요약을 업데이트했습니다.');
   await loadTrend();
 }
 
