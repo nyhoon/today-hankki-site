@@ -435,7 +435,7 @@ function userDetailMarkup(user, preview) {
   const kitchenRoles = { owner: '소유자', editor: '편집자', viewer: '조회자' };
   const kitchens = (user.kitchens ?? []).map((kitchen) => {
     const inventoryId = `user-kitchen-inventory-${kitchen.id}`;
-    return `<article class="user-profile-kitchen"><div><strong>${escapeHtml(kitchen.name)}</strong><span>${escapeHtml(kitchenRoles[kitchen.role] ?? kitchen.role)}${kitchen.archived_at ? ' · 보관됨' : ' · 사용 중'}</span></div><p>멤버 ${number(kitchen.member_count)}명 · 재료 ${number(kitchen.inventory_count)}개 · 장보기 미완료 ${number(kitchen.shopping_open)}개</p><button class="secondary-button" data-user-inventory="${escapeHtml(kitchen.id)}" aria-controls="${escapeHtml(inventoryId)}" aria-expanded="false" type="button">이 키친의 재료 보기</button><div id="${escapeHtml(inventoryId)}" data-inventory-content aria-live="polite" hidden></div></article>`;
+    return `<article class="user-profile-kitchen"><div><strong>${escapeHtml(kitchen.name)}</strong><span>${escapeHtml(kitchenRoles[kitchen.role] ?? kitchen.role)}${kitchen.archived_at ? ' · 보관됨' : ' · 사용 중'}</span></div><p>멤버 ${number(kitchen.member_count)}명 · 재료 ${number(kitchen.inventory_count)}개 · 장보기 미완료 ${number(kitchen.shopping_open)}개</p><button class="secondary-button" data-user-inventory="${escapeHtml(kitchen.id)}" aria-controls="${escapeHtml(inventoryId)}" aria-expanded="true" type="button">재료 목록 접기</button><div id="${escapeHtml(inventoryId)}" data-inventory-content aria-live="polite"></div></article>`;
   }).join('') || '<p class="empty-admin">연결된 키친이 없습니다.</p>';
   const community = user.community ?? {};
   const communityItems = [
@@ -553,10 +553,12 @@ async function loadKitchens() {
 
 function bindInventoryButtons(panel) {
   panel.querySelectorAll('[data-user-inventory]').forEach((button) => {
+    const content = button.nextElementSibling;
+    loadKitchenInventory(content, button.dataset.userInventory, 1, undefined, true);
     button.addEventListener('click', () => {
-      const content = button.nextElementSibling;
       content.hidden = !content.hidden;
       button.setAttribute('aria-expanded', String(!content.hidden));
+      button.textContent = content.hidden ? '이 키친 재료 보기' : '재료 목록 접기';
       if (!content.hidden) loadKitchenInventory(content, button.dataset.userInventory, 1, undefined, true);
     });
   });
