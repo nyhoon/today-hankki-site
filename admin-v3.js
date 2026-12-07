@@ -508,7 +508,9 @@ async function changeUserBan(id, currentlyBanned) {
 }
 
 function kitchenRow(kitchen) {
-  return `<button class="admin-record-row" type="button" data-kitchen-open="${escapeHtml(kitchen.id)}"><span><strong>${escapeHtml(kitchen.name)}</strong><small>${kitchen.member_count}명 · 활성 초대 ${kitchen.active_invites}개 · ${escapeHtml(dateText(kitchen.created_at))}</small></span><span class="record-status">${kitchen.archived_at ? '보관됨' : '사용 중'}</span></button>`;
+  const owner = kitchen.owner_display_name || '닉네임 없음';
+  const ownerEmail = kitchen.owner_email_masked ? ` · ${kitchen.owner_email_masked}` : '';
+  return `<button class="admin-record-row" type="button" data-kitchen-open="${escapeHtml(kitchen.id)}"><span><strong>${escapeHtml(kitchen.name)}</strong><small>소유자 · ${escapeHtml(owner)}${escapeHtml(ownerEmail)}</small><small>${kitchen.member_count}명 · 활성 초대 ${kitchen.active_invites}개 · ${escapeHtml(dateText(kitchen.created_at))}</small></span><span class="record-status">${kitchen.archived_at ? '보관됨' : '사용 중'}</span></button>`;
 }
 
 function renderKitchens(data) {
@@ -635,6 +637,8 @@ async function loadKitchenInventory(content, id, page = 1, onOpenActivity) {
 
 function kitchenDetailMarkup(kitchen) {
   const roles = { owner: '소유자', editor: '편집자', viewer: '조회자' };
+  const owner = kitchen.owner_display_name || '닉네임 없음';
+  const ownerEmail = kitchen.owner_email_masked ? ` · ${kitchen.owner_email_masked}` : '';
   const members = (kitchen.members ?? []).map((member) => `<li><strong>${escapeHtml(member.display_name || '닉네임 없음')}</strong> · ${escapeHtml(roles[member.role] ?? member.role)} · 가입 ${escapeHtml(dateText(member.joined_at))}${member.role !== 'owner' ? `<label class="inline-control">권한 <select data-member-role="${escapeHtml(member.user_id)}"><option value="editor" ${member.role === 'editor' ? 'selected' : ''}>편집자</option><option value="viewer" ${member.role === 'viewer' ? 'selected' : ''}>조회자</option></select></label><button class="secondary-button" data-role-save="${escapeHtml(member.user_id)}" type="button">권한 저장</button>` : ' · 소유자 보호'}</li>`).join('');
   const invites = (kitchen.invites ?? []).map((invite) => `<li>${escapeHtml(roles[invite.role] ?? invite.role)} · ${invite.accepted_at ? '수락됨' : invite.revoked_at ? '취소됨' : new Date(invite.expires_at) < new Date() ? '만료됨' : '대기 중'} · 만료 ${escapeHtml(dateText(invite.expires_at))}${!invite.accepted_at && !invite.revoked_at && new Date(invite.expires_at) > new Date() ? `<button class="secondary-button" data-invite-revoke="${escapeHtml(invite.id)}" type="button">초대 취소</button>` : ''}</li>`).join('') || '<li>초대 기록이 없습니다.</li>';
   const archive = kitchen.archived_at ? `<button class="button" data-kitchen-restore="${escapeHtml(kitchen.id)}" type="button">키친 복구</button>` : `<button class="danger-button" data-kitchen-archive="${escapeHtml(kitchen.id)}" data-kitchen-name="${escapeHtml(kitchen.name)}" type="button">키친 보관</button>`;
@@ -643,6 +647,7 @@ function kitchenDetailMarkup(kitchen) {
     <button class="detail-close secondary-button" data-kitchen-close type="button">닫기</button>
     <p class="eyebrow">${kitchen.archived_at ? '보관된 키친' : '키친 상세'}</p>
     <h2>${escapeHtml(kitchen.name)}</h2>
+    <p><strong>소유자</strong> · ${escapeHtml(owner)}${escapeHtml(ownerEmail)}</p>
     <p>멤버 ${kitchen.members?.length ?? 0}명 · 미완료 장보기 ${escapeHtml(kitchen.shopping_open)}건 · 개설 ${escapeHtml(dateText(kitchen.created_at))}</p>
     ${kitchen.archive_reason ? `<p>보관 사유 ${escapeHtml(kitchen.archive_reason)}</p>` : ''}
   </header>
