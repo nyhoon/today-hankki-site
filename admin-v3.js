@@ -432,7 +432,11 @@ function renderUserActivityMarkup(item) {
 function userDetailMarkup(user, preview) {
   const number = (value) => new Intl.NumberFormat('ko-KR').format(Number(value) || 0);
   const providers = (user.providers ?? [user.provider]).map((provider) => ({ google: 'Google', kakao: '카카오', email: '이메일' }[provider] || provider)).join(' · ');
-  const kitchens = (user.kitchens ?? []).map((kitchen) => `<article class="user-profile-kitchen"><div><strong>${escapeHtml(kitchen.name)}</strong><span>${escapeHtml(kitchen.role)}${kitchen.archived_at ? ' · 보관됨' : ' · 사용 중'}</span></div><p>멤버 ${number(kitchen.member_count)}명 · 재료 ${number(kitchen.inventory_count)}개 · 장보기 미완료 ${number(kitchen.shopping_open)}개</p><button class="secondary-button" data-user-inventory="${escapeHtml(kitchen.id)}" type="button">보관 재료 보기</button><div data-inventory-content hidden></div></article>`).join('') || '<p class="empty-admin">연결된 키친이 없습니다.</p>';
+  const kitchenRoles = { owner: '소유자', editor: '편집자', viewer: '조회자' };
+  const kitchens = (user.kitchens ?? []).map((kitchen) => {
+    const inventoryId = `user-kitchen-inventory-${kitchen.id}`;
+    return `<article class="user-profile-kitchen"><div><strong>${escapeHtml(kitchen.name)}</strong><span>${escapeHtml(kitchenRoles[kitchen.role] ?? kitchen.role)}${kitchen.archived_at ? ' · 보관됨' : ' · 사용 중'}</span></div><p>멤버 ${number(kitchen.member_count)}명 · 재료 ${number(kitchen.inventory_count)}개 · 장보기 미완료 ${number(kitchen.shopping_open)}개</p><button class="secondary-button" data-user-inventory="${escapeHtml(kitchen.id)}" aria-controls="${escapeHtml(inventoryId)}" aria-expanded="false" type="button">이 키친의 재료 보기</button><div id="${escapeHtml(inventoryId)}" data-inventory-content aria-live="polite" hidden></div></article>`;
+  }).join('') || '<p class="empty-admin">연결된 키친이 없습니다.</p>';
   const community = user.community ?? {};
   const communityItems = [
     ['유저 레시피', community.recipes], ['공개 레시피', community.published_recipes], ['작성 후기', community.reviews],
@@ -464,7 +468,7 @@ function userDetailMarkup(user, preview) {
     ].map(([label, value]) => `<div><dt>${label}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></div><div class="user-profile-metrics">${stats}</div></div>
     <nav class="user-profile-nav" aria-label="사용자 상세 섹션">${[['user-profile-kitchens','키친'],['user-profile-community','커뮤니티'],['user-profile-privacy','동의·알림'],['user-profile-searches','재료 검색'],['user-profile-activity','활동'],['user-profile-actions','계정 조치']].map(([id,label])=>`<a href="#${id}">${label}</a>`).join('')}</nav>
     <div class="user-profile-grid">
-      <section id="user-profile-kitchens" class="user-profile-card"><p class="eyebrow">HOUSEHOLD</p><h3>키친과 사용 요약</h3><div class="user-profile-kitchens">${kitchens}</div><p class="user-profile-note">공유 냉장고의 재료 이름·수량은 여기 표시하지 않습니다.</p></section>
+      <section id="user-profile-kitchens" class="user-profile-card"><p class="eyebrow">HOUSEHOLD</p><h3>이 사용자가 속한 키친</h3><div class="user-profile-kitchens">${kitchens}</div><p class="user-profile-note">키친의 재료 목록은 멤버가 함께 사용하는 보관함입니다. 펼치면 재료별 등록자와 최근 변경자도 확인할 수 있으며, 조회 기록은 감사 로그에 남습니다.</p></section>
       <section id="user-profile-community" class="user-profile-card"><p class="eyebrow">COMMUNITY</p><h3>레시피와 참여</h3><div class="user-profile-community-metrics">${communityItems}</div><h4>최근 저장한 레시피</h4><ul class="user-profile-list">${savedRecipes}</ul></section>
       <section id="user-profile-privacy" class="user-profile-card"><p class="eyebrow">PREFERENCES</p><h3>동의와 알림</h3><div class="user-profile-consent"><strong>${consent.enabled ? '계정별 재료 검색 기록 동의' : '계정별 재료 검색 기록 미동의'}</strong><span>개인정보 버전 ${escapeHtml(consent.policy_version || '기록 없음')}</span><small>동의 ${escapeHtml(dateText(consent.consented_at))} · 철회 ${escapeHtml(dateText(consent.revoked_at))}</small></div><dl><div><dt>푸시 알림</dt><dd>${push.enabled ? '켜짐' : '꺼짐'}</dd></div><div><dt>활성 기기</dt><dd>${number(push.active_devices)}대 · ${escapeHtml(platforms)}</dd></div><div><dt>알림 종류</dt><dd>${[['expiry','기한'],['recipes','요리'],['kitchen','키친'],['shopping','장보기']].filter(([key])=>push[key]).map(([,label])=>label).join(' · ') || '선택 없음'}</dd></div></dl><h4>최근 약관 동의</h4><ul class="user-profile-list">${acceptedPolicies}</ul><p class="user-profile-note">기기 푸시 토큰과 원문 입력은 운영 화면에 노출하지 않습니다.</p></section>
       <section id="user-profile-searches" class="user-profile-card user-profile-search-card"><p class="eyebrow">INGREDIENT INTENT · LAST 90 DAYS</p><h3>검색한 재료</h3><p class="user-profile-note">사용자가 별도 동의한 경우에만 표준 재료와 검색 화면을 표시합니다. 자유 입력 원문과 수량은 저장하지 않습니다.</p><div class="user-profile-top-ingredients">${topIngredients}</div><ul class="user-profile-list user-profile-search-list">${searchEvents}</ul></section>
@@ -553,7 +557,7 @@ function bindInventoryButtons(panel) {
       const content = button.nextElementSibling;
       content.hidden = !content.hidden;
       button.setAttribute('aria-expanded', String(!content.hidden));
-      if (!content.hidden) loadKitchenInventory(content, button.dataset.userInventory);
+      if (!content.hidden) loadKitchenInventory(content, button.dataset.userInventory, 1, undefined, true);
     });
   });
 }
@@ -581,8 +585,8 @@ function kitchenLabelDate(item) {
     (item.date_verified ? '' : ' · 확인 필요');
 }
 
-function kitchenInventoryMarkup(data, showActors = false) {
-  const items = (data.items ?? []).map((item) => `<tr><th scope="row">${showActors ?
+function kitchenInventoryMarkup(data, showActors = false, linkLots = showActors) {
+  const items = (data.items ?? []).map((item) => `<tr><th scope="row">${linkLots ?
     `<button class="kitchen-item-link" type="button" data-kitchen-lot="${escapeHtml(item.id)}">${escapeHtml(item.name)}</button>` :
     escapeHtml(item.name)}</th><td>${escapeHtml(item.location)}</td><td>${escapeHtml(kitchenQuantity(item))}</td><td>${escapeHtml(kitchenLabelDate(item) || '—')}</td>
     ${showActors ? `<td>${escapeHtml(item.created_by_name || '기록 없음')}</td><td><strong>${escapeHtml(item.last_actor_name || '기록 없음')}</strong><small>${item.last_event_type ? escapeHtml(kitchenEventLabels[item.last_event_type] ?? '상태 변경') + ' · ' : ''}${escapeHtml(dateText(item.last_event_at || item.updated_at))}</small></td>` :
@@ -618,20 +622,20 @@ function kitchenActivityMarkup(items) {
 }
 /* KITCHEN_INVENTORY_RENDERER_END */
 
-async function loadKitchenInventory(content, id, page = 1, onOpenActivity) {
+async function loadKitchenInventory(content, id, page = 1, onOpenActivity, showActors = Boolean(onOpenActivity)) {
   content.innerHTML = '<p role="status">보관 재료를 불러오는 중이에요…</p>';
   const { data, error } = await db.rpc('operator_list_kitchen_inventory', { p_kitchen_id: id, p_page: page, p_page_size: 50 });
   if (!content.isConnected) return;
   if (error) { content.innerHTML = '<p role="alert">보관 재료를 불러오지 못했어요. 다시 열어주세요.</p>'; return; }
-  content.innerHTML = kitchenInventoryMarkup(data, Boolean(onOpenActivity));
+  content.innerHTML = kitchenInventoryMarkup(data, showActors, Boolean(onOpenActivity));
   content.querySelectorAll('[data-kitchen-lot]').forEach((button) => {
     button.onclick = () => onOpenActivity(button.dataset.kitchenLot, button.textContent);
   });
   const pages = Math.max(1, Math.ceil(data.total / data.page_size));
   if (pages > 1) {
     content.insertAdjacentHTML('beforeend', `<div class="admin-pagination"><button class="secondary-button" data-inventory-prev ${page <= 1 ? 'disabled' : ''}>이전</button><span>${page} / ${pages}</span><button class="secondary-button" data-inventory-next ${page >= pages ? 'disabled' : ''}>다음</button></div>`);
-    content.querySelector('[data-inventory-prev]').onclick = () => loadKitchenInventory(content, id, page - 1, onOpenActivity);
-    content.querySelector('[data-inventory-next]').onclick = () => loadKitchenInventory(content, id, page + 1, onOpenActivity);
+    content.querySelector('[data-inventory-prev]').onclick = () => loadKitchenInventory(content, id, page - 1, onOpenActivity, showActors);
+    content.querySelector('[data-inventory-next]').onclick = () => loadKitchenInventory(content, id, page + 1, onOpenActivity, showActors);
   }
 }
 
